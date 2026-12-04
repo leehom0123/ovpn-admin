@@ -1,9 +1,24 @@
 """Expose OpenVPN's read-only status snapshot to ovpn-admin on loopback."""
 
+import re
+import sys
 from pathlib import Path
 from socketserver import StreamRequestHandler, ThreadingTCPServer
 
 STATUS_FILE = Path("/opt/ovpn-admin/status/status.txt")
+
+
+def normalize_index(index):
+    lines = []
+    for line in index.splitlines(keepends=True):
+        fields = line.rstrip("\r\n").split("\t")
+        if len(fields) == 6:
+            match = re.search(r"(?:^|/)CN=([^/]+)", fields[-1])
+            if match:
+                fields[-1] = "/CN=" + match[1]
+                line = "\t".join(fields) + "\n"
+        lines.append(line)
+    return "".join(lines)
 
 
 def response(command, snapshot):
@@ -28,6 +43,9 @@ class StatusRequest(StreamRequestHandler):
 
 
 if __name__ == "__main__":
-    ThreadingTCPServer.allow_reuse_address = True
-    with ThreadingTCPServer(("127.0.0.1", 18891), StatusRequest) as server:
-        server.serve_forever()
+    if sys.argv[1:] == ["normalize-index"]:
+        sys.stdout.write(normalize_index(sys.stdin.read()))
+    else:
+        ThreadingTCPServer.allow_reuse_address = True
+        with ThreadingTCPServer(("127.0.0.1", 18891), StatusRequest) as server:
+            server.serve_forever()
