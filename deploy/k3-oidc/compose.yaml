@@ -1,0 +1,23 @@
+services:
+  ovpn-admin:
+    image: ${OVPN_ADMIN_IMAGE:-flant/ovpn-admin:latest}
+    network_mode: host
+    restart: unless-stopped
+    entrypoint: ["/app/ovpn-admin"]
+    command:
+      - --listen.host=127.0.0.1
+      - --listen.port=18889
+      - --role=readonly
+      - --mgmt=k3=127.0.0.1:18891
+      - --easyrsa.path=/status
+      - --easyrsa.index-path=/status/index.txt
+      - --ovpn.server=${OVPN_SERVER:?provide the existing OpenVPN address as HOST:PORT:PROTOCOL}
+    volumes:
+      - ./status:/status:ro
+  oidc:
+    image: ${OAUTH2_PROXY_IMAGE:-quay.io/oauth2-proxy/oauth2-proxy:v7.13.0}
+    network_mode: host
+    restart: unless-stopped
+    command: ["--config=/etc/ovpn-oidc/oauth2-proxy.cfg"]
+    volumes:
+      - ./oidc:/etc/ovpn-oidc:ro
