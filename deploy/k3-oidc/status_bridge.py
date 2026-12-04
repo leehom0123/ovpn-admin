@@ -1,5 +1,6 @@
 """Expose OpenVPN's read-only status snapshot to ovpn-admin on loopback."""
 
+import csv
 import re
 import sys
 from pathlib import Path
@@ -19,6 +20,23 @@ def normalize_index(index):
                 line = "\t".join(fields) + "\n"
         lines.append(line)
     return "".join(lines)
+
+
+def status_v1(report):
+    rows = list(csv.reader(report.splitlines()))
+    if not rows or rows[0][:1] != ["TITLE"] or rows[-1] != ["END"]:
+        raise ValueError("incomplete OpenVPN status report")
+    clients = [",".join(row[1:3] + row[5:8]) for row in rows
+               if row[:1] == ["CLIENT_LIST"] and len(row) >= 8]
+    routes = [",".join(row[1:5]) for row in rows
+              if row[:1] == ["ROUTING_TABLE"] and len(row) >= 5]
+    updated = next((row[1] for row in rows if row[:1] == ["TIME"] and len(row) >= 2), "")
+    return "\n".join([
+        "OpenVPN CLIENT LIST", "Updated," + updated,
+        "Common Name,Real Address,Bytes Received,Bytes Sent,Connected Since",
+        *clients, "ROUTING TABLE", "Virtual Address,Common Name,Real Address,Last Ref",
+        *routes, "GLOBAL STATS", "END", "",
+    ])
 
 
 def response(command, snapshot):
@@ -45,6 +63,8 @@ class StatusRequest(StreamRequestHandler):
 if __name__ == "__main__":
     if sys.argv[1:] == ["normalize-index"]:
         sys.stdout.write(normalize_index(sys.stdin.read()))
+    elif sys.argv[1:] == ["status-v1"]:
+        sys.stdout.write(status_v1(sys.stdin.read()))
     else:
         ThreadingTCPServer.allow_reuse_address = True
         with ThreadingTCPServer(("127.0.0.1", 18891), StatusRequest) as server:

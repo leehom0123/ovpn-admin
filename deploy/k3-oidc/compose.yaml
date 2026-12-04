@@ -8,7 +8,7 @@ services:
       - --listen.host=127.0.0.1
       - --listen.port=18889
       - --role=readonly
-      - --mgmt=k3=127.0.0.1:18891
+      - --mgmt=openvpn=127.0.0.1:18891
       - --easyrsa.path=/status
       - --easyrsa.index-path=/status/index.txt
       - --ovpn.server=${OVPN_SERVER:?provide the existing OpenVPN address as HOST:PORT:PROTOCOL}
